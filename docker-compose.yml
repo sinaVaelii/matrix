@@ -1,0 +1,14 @@
+services:
+  focus-matrix:
+    build: .
+    container_name: focus-matrix-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - TZ=Asia/Tehran
+    volumes:
+      - sqlite_data:/root/data
+
+volumes:
+  sqlite_data:

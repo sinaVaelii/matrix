@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FocusMatrix v2 | سیستم هوشمند تصمیم‌گیری و ماتریس وزن‌دار</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Vazirmatn', 'sans-serif'] },
+                    colors: {
+                        bgMain: 'var(--bg-main)',
+                        bgCard: 'var(--bg-card)',
+                        bgElevated: 'var(--bg-elevated)',
+                        textMain: 'var(--text-main)',
+                        textMuted: 'var(--text-muted)',
+                        borderBase: 'var(--border-color)',
+                        accentColor: 'var(--accent-color)',
+                        q1: '#ef4444',
+                        q2: '#3b82f6',
+                        q3: '#f59e0b',
+                        q4: '#10b981',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root, [data-theme="dark"] {
+            --bg-main: #070a13;
+            --bg-card: #111827;
+            --bg-elevated: #1e293b;
+            --text-main: #f3f4f6;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --accent-color: #6366f1;
+            --header-bg: rgba(17, 24, 39, 0.85);
+        }
+
+        [data-theme="matrix"] {
+            --bg-main: #020b05;
+            --bg-card: #07190c;
+            --bg-elevated: #0f2d17;
+            --text-main: #22c55e;
+            --text-muted: #15803d;
+            --border-color: #166534;
+            --accent-color: #10b981;
+            --header-bg: rgba(7, 25, 12, 0.88);
+        }
+
+        [data-theme="cyberpunk"] {
+            --bg-main: #0f051d;
+            --bg-card: #1d0938;
+            --bg-elevated: #30115c;
+            --text-main: #fae8ff;
+            --text-muted: #c084fc;
+            --border-color: #701a75;
+            --accent-color: #d946ef;
+            --header-bg: rgba(29, 9, 56, 0.88);
+        }
+
+        [data-theme="light"] {
+            --bg-main: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-elevated: #f1f5f9;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #cbd5e1;
+            --accent-color: #4f46e5;
+            --header-bg: rgba(255, 255, 255, 0.9);
+        }
+
+        body { 
+            background-color: var(--bg-main); 
+            color: var(--text-main); 
+            font-family: 'Vazirmatn', sans-serif; 
+            overflow-x: hidden; 
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: var(--bg-main); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+        input[type=range] { accent-color: var(--accent-color); }
+        .dir-ltr { direction: ltr; }
+        .drag-over { border-color: var(--accent-color) !important; background-color: rgba(99, 102, 241, 0.12) !important; }
+        
+        .toast {
+            animation: slideDown 0.3s ease forwards;
+        }
+        @keyframes slideDown {
+            from { opacity: 0; transform: translate(-50%, -20px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- اعلان توست سراسری -->
+    <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none space-y-2"></div>
+
+    <!-- هدر: پروفایل گیمیفیکیشن، نوار XP، استریک و ابزارها -->
+    <header class="border-b border-borderBase/60 backdrop-blur-md sticky top-0 z-30 px-4 md:px-6 py-3" style="background-color: var(--header-bg)">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            
+            <!-- برند و وضعیت لول کاربر -->
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20 font-mono text-sm" id="user-level-badge">
+                        L1
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-sm font-bold">FocusMatrix <span class="text-[10px] font-mono text-indigo-400">v2.0</span></h1>
+                            <span id="user-rank-title" class="text-[10px] bg-indigo-950/80 text-indigo-300 border border-indigo-700/60 px-2 py-0.5 rounded-full">شروع‌کننده</span>
+                        </div>
+                        <!-- نوار XP -->
+                        <div class="flex items-center gap-2 mt-1">
+                            <div class="w-28 sm:w-36 h-2 bg-gray-800/80 rounded-full overflow-hidden border border-borderBase/40">
+                                <div id="xp-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                            <span id="xp-text" class="text-[10px] font-mono text-textMuted">0 / 150 XP</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- دکمه نجات از فلج تصمیم‌گیری (ADHD Quick Win) -->
+            <div class="flex items-center gap-2">
+                <button onclick="triggerQuickWin()" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg shadow-emerald-900/20 flex items-center gap-1.5 transition transform active:scale-95">
+                    <span>🎲</span> قفل کردم! یه کار راحت بده
+                </button>
+            </div>
+
+            <!-- استریک، تم و تنظیمات -->
+            <div class="flex items-center gap-2 text-xs">
+                <div class="flex items-center gap-1.5 bg-orange-950/40 border border-orange-800/50 text-orange-400 px-3 py-1.5 rounded-xl">
+                    <span>🔥</span>
+                    <span id="streak-count" class="font-bold font-mono text-sm">0</span>
+                    <span class="text-[11px]">روز استریک</span>
+                </div>
+
+                <button onclick="toggleModal('history-modal')" class="bg-bgElevated hover:opacity-90 text-textMain px-3 py-2 rounded-xl border border-borderBase transition flex items-center gap-1">
+                    <span>📜</span> آرشیو
+                </button>
+
+                <button onclick="toggleModal('settings-modal')" class="bg-bgElevated hover:opacity-90 text-textMain px-3.5 py-2 rounded-xl border border-borderBase transition flex items-center gap-1 font-medium">
+                    <span>⚙️</span> تنظیمات و تم
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- بخش اصلی -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- ستون سمت راست: موتور وزن‌دهی تصمیمات و پارکینگ ذهن (4 ستون) -->
+        <aside class="lg:col-span-4 flex flex-col gap-5">
+            
+            <!-- فرم وزن‌دهی تصمیمات (Weighted Decision Engine) -->
+            <div class="bg-bgCard border border-borderBase rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold flex items-center gap-1.5">
+                        <span>⚖️</span> موتور وزن‌دهی تصمیمات
+                    </h2>
+                    <span id="live-preview-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-red-950/80 text-red-400 border border-red-800/50">
+                        Q1 | +35 XP
+                    </span>
+                </div>
+
+                <form id="task-form" class="space-y-3.5">
+                    <input type="text" id="task-input" placeholder="عنوان تصمیم یا تسک..." required
+                        class="w-full bg-bgMain border border-borderBase focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs text-textMain placeholder-textMuted outline-none transition">
+                    
+                    <!-- اسلایدر ۱: اهمیت و تاثیر (Impact) -->
+                    <div class="bg-bgElevated/50 p-2.5 rounded-xl border border-borderBase/60">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-textMuted">🎯 ضریب اهمیت (اثر روی هدف اصلی):</span>
+                            <span id="val-impact" class="font-mono font-bold text-indigo-400">7 / 10</span>
+                        </div>
+                        <input type="range" id="slider-impact" min="1" max="10" value="7" oninput="updateLiveScore()" class="w-full h-1.5 bg-gray-700 rounded-lg cursor-pointer">
+                    </div>
+
+                    <!-- اسلایدر ۲: فوریت زمانی (Urgency) -->
+                    <div class="bg-bgElevated/50 p-2.5 rounded-xl border border-borderBase/60">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-textMuted">⏳ ضریب فوریت (ددلاین و فشار زمانی):</span>
+                            <span id="val-urgency" class="font-mono font-bold text-amber-400">7 / 10</span>
+                        </div>
+                        <input type="range" id="slider-urgency" min="1" max="10" value="7" oninput="updateLiveScore()" class="w-full h-1.5 bg-gray-700 rounded-lg cursor-pointer">
+                    </div>
+
+                    <!-- اسلایدر ۳: اصطکاک و انرژی مصرفی (Effort / Friction) -->
+                    <div class="bg-bgElevated/50 p-2.5 rounded-xl border border-borderBase/60">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-textMuted">🧠 بار ذهنی / سختی (هرچی سخت‌تر، XP بیشتر):</span>
+                            <span id="val-effort" class="font-mono font-bold text-purple-400">5 / 10</span>
+                        </div>
+                        <input type="range" id="slider-effort" min="1" max="10" value="5" oninput="updateLiveScore()" class="w-full h-1.5 bg-gray-700 rounded-lg cursor-pointer">
+                    </div>
+
+                    <div class="flex gap-2 pt-1">
+                        <button type="submit" id="submit-task-btn" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 rounded-xl text-xs transition shadow-md shadow-indigo-950 flex items-center justify-center gap-1">
+                            <span>+</span> محاسبه وزن و ثبت در ماتریس
+                        </button>
+                        <button type="button" onclick="aiAutoWeightAndBreak()" id="ai-magic-btn" title="تحلیل وزن و خرد کردن تسک با DeepSeek"
+                            class="bg-purple-950/70 hover:bg-purple-900/80 text-purple-300 border border-purple-700/60 px-3 py-2.5 rounded-xl text-xs transition flex items-center gap-1">
+                            <span>✨</span> وزن‌دهی AI
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- هدف قطب‌نما (North Star) -->
+            <div class="bg-gradient-to-br from-indigo-950/30 to-bgCard border border-indigo-900/50 rounded-2xl p-4">
+                <label class="text-xs font-semibold text-indigo-300 block mb-1.5">🌟 قطب‌نمای امروز (پاداش ویژه: +50 XP):</label>
+                <div class="flex gap-2">
+                    <input type="text" id="daily-highlight" onchange="saveDailyHighlight()" placeholder="مهم‌ترین خروجی امروزت چیه؟"
+                        class="flex-1 bg-bgMain border border-indigo-800/60 focus:border-indigo-400 rounded-xl px-3 py-2 text-xs text-textMain outline-none">
+                    <button onclick="completeHighlight()" title="تکمیل هدف اصلی امروز" class="bg-indigo-600/30 hover:bg-emerald-600 text-indigo-200 hover:text-white border border-indigo-700/50 px-3 rounded-xl text-xs transition">
+                        ✓
+                    </button>
+                </div>
+            </div>
+
+            <!-- پارکینگ افکار (Brain Dump) -->
+            <div class="bg-bgCard border border-borderBase rounded-2xl p-4 flex-1 flex flex-col shadow-xl">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-xs font-bold">🧠 پارکینگ افکار یهویی (Brain Dump)</h2>
+                    <span class="text-[10px] text-textMuted">خالی کردن رم مغز</span>
+                </div>
+                <form id="dump-form" class="flex gap-2 mb-3">
+                    <input type="text" id="dump-input" placeholder="ایده یا حواس‌پرتی رو اینجا پارک کن..." 
+                        class="flex-1 bg-bgMain border border-borderBase rounded-xl px-3 py-2 text-xs text-textMain outline-none">
+                    <button type="submit" class="bg-bgElevated hover:opacity-90 text-textMain px-3.5 py-2 rounded-xl text-xs border border-borderBase">
+                        ثبت
+                    </button>
+                </form>
+                <ul id="dump-list" class="space-y-1.5 overflow-y-auto max-h-48 pr-1 text-xs"></ul>
+            </div>
+
+        </aside>
+
+        <!-- ستون سمت چپ: ماتریس آیزنهاور با قابلیت Drag & Drop و مرتب‌سازی وزنی (8 ستون) -->
+        <section id="matrix-section" class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4 auto-rows-fr">
+            
+            <!-- ربع 1 -->
+            <div id="quad-q1" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event, 'q1')"
+                class="bg-bgCard border-t-4 border-t-q1 border border-borderBase rounded-2xl p-4 flex flex-col justify-between shadow-xl transition">
+                <div>
+                    <div class="flex items-center justify-between border-b border-borderBase/60 pb-2.5 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-q1"></span>
+                            <h3 class="font-bold text-sm">۱. انجام فوری (Do First)</h3>
+                        </div>
+                        <span id="count-q1" class="text-[11px] font-mono bg-red-950/70 text-red-400 border border-red-800/50 px-2 py-0.5 rounded-md">0</span>
+                    </div>
+                    <p class="text-[11px] text-textMuted mb-3">اهمیت بالا (≥6) + فوریت بالا (≥6) | مرتب‌شده بر اساس وزن تصمیم</p>
+                    <ul id="list-q1" class="space-y-2 max-h-64 overflow-y-auto pl-1"></ul>
+                </div>
+                <div class="mt-3 pt-2 border-t border-borderBase/50 text-[10px] text-textMuted flex justify-between">
+                    <span>پاداش دوپامین بالا (1.5x XP)</span>
+                    <span>Drag & Drop فعال</span>
+                </div>
+            </div>
+
+            <!-- ربع 2 -->
+            <div id="quad-q2" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event, 'q2')"
+                class="bg-bgCard border-t-4 border-t-q2 border border-borderBase rounded-2xl p-4 flex flex-col justify-between shadow-xl transition">
+                <div>
+                    <div class="flex items-center justify-between border-b border-borderBase/60 pb-2.5 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-q2"></span>
+                            <h3 class="font-bold text-sm">۲. برنامه‌ریزی استراتژیک (Schedule)</h3>
+                        </div>
+                        <span id="count-q2" class="text-[11px] font-mono bg-blue-950/70 text-blue-400 border border-blue-800/50 px-2 py-0.5 rounded-md">0</span>
+                    </div>
+                    <p class="text-[11px] text-textMuted mb-3">اهمیت بالا (≥6) + فوریت پایین (<6) | منطقه ساختن آینده</p>
+                    <ul id="list-q2" class="space-y-2 max-h-64 overflow-y-auto pl-1"></ul>
+                </div>
+                <div class="mt-3 pt-2 border-t border-borderBase/50 text-[10px] text-textMuted flex justify-between">
+                    <span>پاداش رشد پایدار (1.3x XP)</span>
+                    <span>برای شروع روی 🎯 بزن</span>
+                </div>
+            </div>
+
+            <!-- ربع 3 -->
+            <div id="quad-q3" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event, 'q3')"
+                class="bg-bgCard border-t-4 border-t-q3 border border-borderBase rounded-2xl p-4 flex flex-col justify-between shadow-xl transition">
+                <div>
+                    <div class="flex items-center justify-between border-b border-borderBase/60 pb-2.5 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-q3"></span>
+                            <h3 class="font-bold text-sm">۳. انجام دسته‌ای / واگذاری (Batch)</h3>
+                        </div>
+                        <span id="count-q3" class="text-[11px] font-mono bg-amber-950/70 text-amber-400 border border-amber-800/50 px-2 py-0.5 rounded-md">0</span>
+                    </div>
+                    <p class="text-[11px] text-textMuted mb-3">اهمیت پایین (<6) + فوریت بالا (≥6) | کارهای روتین و پیام‌ها</p>
+                    <ul id="list-q3" class="space-y-2 max-h-64 overflow-y-auto pl-1"></ul>
+                </div>
+                <div class="mt-3 pt-2 border-t border-borderBase/50 text-[10px] text-textMuted">
+                    <span>پاداش پایه (1.0x XP) - سریع جمعشون کن</span>
+                </div>
+            </div>
+
+            <!-- ربع 4 -->
+            <div id="quad-q4" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event, 'q4')"
+                class="bg-bgCard border-t-4 border-t-q4 border border-borderBase rounded-2xl p-4 flex flex-col justify-between shadow-xl transition">
+                <div>
+                    <div class="flex items-center justify-between border-b border-borderBase/60 pb-2.5 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-q4"></span>
+                            <h3 class="font-bold text-sm">۴. حذف / لیست انتظار (Eliminate)</h3>
+                        </div>
+                        <span id="count-q4" class="text-[11px] font-mono bg-emerald-950/70 text-emerald-400 border border-emerald-800/50 px-2 py-0.5 rounded-md">0</span>
+                    </div>
+                    <p class="text-[11px] text-textMuted mb-3">اهمیت پایین (<6) + فوریت پایین (<6) | تله‌های دوپامین ارزان</p>
+                    <ul id="list-q4" class="space-y-2 max-h-64 overflow-y-auto pl-1"></ul>
+                </div>
+                <div class="mt-3 pt-2 border-t border-borderBase/50 text-[10px] text-textMuted">
+                    <span>حذف کردن این تسک‌ها خودش +5 XP جایزه داره!</span>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- چت‌باکس شناور دیپ‌سیک -->
+    <div class="fixed bottom-5 left-5 z-40">
+        <button onclick="toggleChat()" id="chat-toggle-btn" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2 border border-indigo-400/30 transition">
+            <span>🤖</span>
+            <span class="text-xs font-bold">کوچ هوشمند DeepSeek</span>
+        </button>
+
+        <div id="chat-box" class="hidden w-80 sm:w-96 h-[460px] bg-bgCard border border-borderBase rounded-2xl shadow-2xl flex-col overflow-hidden">
+            <div class="bg-bgElevated px-4 py-3 border-b border-borderBase flex items-center justify-between">
+                <span class="text-xs font-bold flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span> دستیار تصمیم‌گیری (ADHD Co-Pilot)
+                </span>
+                <button onclick="toggleChat()" class="text-textMuted hover:text-textMain text-sm">✕</button>
+            </div>
+            <div class="bg-bgMain px-3 py-2 border-b border-borderBase flex gap-1.5 overflow-x-auto text-[10px]">
+                <button onclick="sendQuickPrompt('بر اساس وزن تسک‌های من، کدوم تسک بیشترین نسبت پاداش به سختی رو داره که الان شروع کنم؟')" class="bg-bgElevated hover:opacity-90 text-indigo-400 px-2 py-1 rounded border border-borderBase whitespace-nowrap">⚡ بهترین تسک برای شروع؟</button>
+                <button onclick="sendQuickPrompt('من بین دو تا کار گیر کردم، چطور وزن‌دهی کنم؟')" class="bg-bgElevated hover:opacity-90 text-emerald-400 px-2 py-1 rounded border border-borderBase whitespace-nowrap">⚖️ کمک در وزن‌دهی</button>
+            </div>
+            <div id="chat-messages" class="flex-1 p-3 overflow-y-auto space-y-2.5 text-xs leading-relaxed">
+                <div class="bg-bgElevated text-textMain p-2.5 rounded-xl rounded-tr-none max-w-[85%] border border-borderBase/60">
+                    سلام! تسک‌هات رو با اسلایدرهای وزن‌دهی ثبت کن یا روی «✨ وزن‌دهی AI» بزن تا کمکت کنم خردشون کنی.
+                </div>
+            </div>
+            <form onsubmit="handleChatSubmit(event)" class="p-2.5 border-t border-borderBase bg-bgMain flex gap-2">
+                <input type="text" id="chat-input" placeholder="سوال از دیپ‌سیک..." required class="flex-1 bg-bgCard border border-borderBase rounded-xl px-3 py-2 text-xs text-textMain outline-none">
+                <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-xl text-xs">ارسال</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- مودال تمرکز عمیق (Hyperfocus) -->
+    <div id="focus-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex-col items-center justify-center p-6 text-center">
+        <div class="max-w-lg w-full bg-bgCard border border-borderBase rounded-3xl p-8 shadow-2xl">
+            <div class="flex justify-center gap-2 mb-3">
+                <span id="focus-xp-badge" class="text-xs font-mono bg-indigo-950 text-indigo-300 px-3 py-1 rounded-full border border-indigo-800">+40 XP</span>
+                <span id="focus-weight-badge" class="text-xs font-mono bg-bgElevated text-textMain px-3 py-1 rounded-full border border-borderBase">وزن: 8.5</span>
+            </div>
+            <h2 id="focus-task-title" class="text-2xl font-bold mt-2 mb-2">عنوان تسک</h2>
+            <p class="text-xs text-textMuted mb-6">فقط همین یک ماموریت. بقیه ماتریس رو فراموش کن.</p>
+            <div id="timer-display" class="text-6xl font-mono font-bold tracking-wider my-6">25:00</div>
+            <div class="flex justify-center gap-2.5 mb-8">
+                <button onclick="toggleTimer()" id="timer-btn" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2.5 rounded-xl font-medium text-sm">شروع تایمر</button>
+                <button onclick="resetTimer(15)" class="bg-bgElevated hover:opacity-90 px-3 py-2.5 rounded-xl text-xs border border-borderBase">15m</button>
+                <button onclick="resetTimer(5)" class="bg-bgElevated hover:opacity-90 text-emerald-400 px-3 py-2.5 rounded-xl text-xs border border-emerald-900/50">5m (شروع بدون مقاومت)</button>
+            </div>
+            <div class="flex gap-3 border-t border-borderBase pt-5">
+                <button onclick="completeFocusTask()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-sm font-bold transition">
+                    ✅ ماموریت انجام شد! (دریافت XP)
+                </button>
+                <button onclick="closeFocusMode()" class="bg-bgElevated hover:opacity-90 text-textMuted px-4 py-3 rounded-xl text-sm border border-borderBase">خروج</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- مودال تنظیمات و انتخاب تم -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-bgCard border border-borderBase rounded-2xl max-w-lg w-full p-6 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-borderBase pb-3">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <span>⚙️</span> تنظیمات API دیپ‌سیک و شخصی‌سازی پوسته
+                </h3>
+                <button onclick="toggleModal('settings-modal')" class="text-textMuted hover:text-textMain text-base font-bold">✕</button>
+            </div>
+
+            <!-- بخش ۱: انتخاب تم ظاهر -->
+            <div class="bg-bgElevated/50 p-3.5 rounded-xl border border-borderBase">
+                <label class="block font-bold mb-2.5 text-textMain">🎨 انتخاب تم محیط کاربری:</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button type="button" onclick="setAppTheme('dark', true)" id="theme-btn-dark"
+                        class="p-2.5 rounded-xl border border-borderBase text-center hover:border-indigo-500 transition flex flex-col items-center gap-1.5 bg-[#070a13] text-[#f3f4f6]">
+                        <span class="w-4 h-4 rounded-full bg-indigo-600 border border-white/20"></span>
+                        <span class="text-[11px] font-medium">تاریک مدرن</span>
+                    </button>
+                    <button type="button" onclick="setAppTheme('matrix', true)" id="theme-btn-matrix"
+                        class="p-2.5 rounded-xl border border-borderBase text-center hover:border-emerald-500 transition flex flex-col items-center gap-1.5 bg-[#020b05] text-[#22c55e]">
+                        <span class="w-4 h-4 rounded-full bg-emerald-500 border border-white/20"></span>
+                        <span class="text-[11px] font-medium">ماتریکس سبز</span>
+                    </button>
+                    <button type="button" onclick="setAppTheme('cyberpunk', true)" id="theme-btn-cyberpunk"
+                        class="p-2.5 rounded-xl border border-borderBase text-center hover:border-fuchsia-500 transition flex flex-col items-center gap-1.5 bg-[#0f051d] text-[#fae8ff]">
+                        <span class="w-4 h-4 rounded-full bg-fuchsia-500 border border-white/20"></span>
+                        <span class="text-[11px] font-medium">سایبرپانک</span>
+                    </button>
+                    <button type="button" onclick="setAppTheme('light', true)" id="theme-btn-light"
+                        class="p-2.5 rounded-xl border border-borderBase text-center hover:border-indigo-600 transition flex flex-col items-center gap-1.5 bg-[#f8fafc] text-[#0f172a]">
+                        <span class="w-4 h-4 rounded-full bg-indigo-500 border border-gray-400"></span>
+                        <span class="text-[11px] font-medium">روشن مینیمال</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- بخش ۲: تنظیمات API دیپ‌سیک -->
+            <div class="space-y-3 bg-bgElevated/50 p-3.5 rounded-xl border border-borderBase">
+                <div class="flex items-center justify-between">
+                    <label class="font-bold text-textMain">🤖 تنظیمات اتصال DeepSeek:</label>
+                    <button type="button" onclick="testDeepSeekConnection()" id="test-api-btn" class="bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-700/50 px-2.5 py-1 rounded-lg text-[10px] transition">
+                        ⚡ تست اتصال API
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-textMuted mb-1 text-[11px]">آدرس Endpoint (دیپ‌سیک یا LM Studio / Ollama):</label>
+                    <input type="text" id="api-url" dir="ltr" placeholder="https://api.deepseek.com/chat/completions" class="w-full bg-bgMain border border-borderBase rounded-lg px-3 py-2 text-textMain font-mono dir-ltr text-left outline-none">
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-textMuted text-[11px]">کلید API دیپ‌سیک (sk-...):</label>
+                        <button type="button" onclick="togglePasswordVisibility('api-key')" class="text-textMuted hover:text-textMain text-[10px]">👁️ نمایش / مخفی</button>
+                    </div>
+                    <input type="password" id="api-key" dir="ltr" placeholder="sk-..." class="w-full bg-bgMain border border-borderBase rounded-lg px-3 py-2 text-textMain font-mono dir-ltr text-left outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-textMuted mb-1 text-[11px]">نام مدل (پیش‌فرض: deepseek-chat):</label>
+                    <input type="text" id="api-model" dir="ltr" placeholder="deepseek-chat" class="w-full bg-bgMain border border-borderBase rounded-lg px-3 py-2 text-textMain font-mono dir-ltr text-left outline-none">
+                </div>
+
+                <div id="api-test-status" class="text-[11px] hidden p-2 rounded-lg"></div>
+            </div>
+
+            <button onclick="saveApiSettings()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 rounded-xl shadow-md shadow-indigo-950 transition text-xs">
+                💾 ذخیره تنظیمات و پوسته
+            </button>
+
+            <!-- بخش ۳: بکاپ دیتابیس -->
+            <div class="flex gap-2 pt-2 border-t border-borderBase">
+                <button onclick="exportDatabase()" class="flex-1 bg-bgElevated hover:opacity-90 text-textMain py-2 rounded-xl border border-borderBase">
+                    ⬇️ دانلود بکاپ JSON
+                </button>
+                <label class="flex-1 bg-bgElevated hover:opacity-90 text-textMain py-2 rounded-xl border border-borderBase text-center cursor-pointer">
+                    ⬆️ بازیابی بکاپ
+                    <input type="file" onchange="importDatabase(event)" accept=".json" class="hidden">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- مودال آرشیو و آمار -->
+    <div id="history-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-bgCard border border-borderBase rounded-2xl max-w-2xl w-full p-6 shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-borderBase pb-3 mb-4">
+                <h3 class="font-bold text-sm">📜 آرشیو تصمیمات و امتیازات کسب‌شده</h3>
+                <button onclick="toggleModal('history-modal')" class="text-textMuted hover:text-textMain text-base">✕</button>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-4 text-center">
+                <div class="bg-bgMain border border-borderBase p-3 rounded-xl">
+                    <div class="text-[11px] text-textMuted">مجموع XP کل</div>
+                    <div id="stat-total-xp" class="text-lg font-bold text-indigo-400 font-mono mt-1">0</div>
+                </div>
+                <div class="bg-bgMain border border-borderBase p-3 rounded-xl">
+                    <div class="text-[11px] text-textMuted">تسک‌های تکمیل‌شده</div>
+                    <div id="stat-total-done" class="text-lg font-bold text-emerald-400 font-mono mt-1">0</div>
+                </div>
+                <div class="bg-bgMain border border-borderBase p-3 rounded-xl">
+                    <div class="text-[11px] text-textMuted">رکورد استریک</div>
+                    <div id="stat-best-streak" class="text-lg font-bold text-orange-400 font-mono mt-1">0 روز</div>
+                </div>
+            </div>
+            <div id="history-list" class="flex-1 overflow-y-auto space-y-2 text-xs pr-1"></div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================
+           ۱. ساختار استیت، تم و تنظیمات
+        ===================================================== */
+        const DB_KEY = 'FocusMatrix_ADHD_DB_v2';
+        
+        const RANKS = [
+            "شروع‌کننده تمرکز", "شکارچی دوپامین", "معمار تصمیم", 
+            "استراتژیست سیستم", "فرمانده ماتریس", "استاد هایپرفوکوس"
+        ];
+
+        let state = {
+            theme: 'dark',
+            tasks: [],
+            brainDump: [],
+            history: [],
+            totalCompleted: 0,
+            dailyHighlight: '',
+            gamification: { xp: 0, level: 1 },
+            streak: { count: 0, best: 0, lastActiveDate: null },
+            apiConfig: {
+                url: 'https://api.deepseek.com/chat/completions',
+                key: '',
+                model: 'deepseek-chat'
+            }
+        };
+
+        let activeFocusTaskId = null;
+        let timerInterval = null;
+        let timeLeft = 25 * 60;
+        let isTimerRunning = false;
+        let highlightSavePromise = Promise.resolve();
+
+        async function apiRequest(url, options = {}) {
+            let res;
+            try {
+                res = await fetch(url, options);
+            } catch (networkErr) {
+                const err = new Error(networkErr.message || 'خطا در اتصال به سرور');
+                err.offline = true;
+                throw err;
+            }
+            const text = await res.text();
+            let data = null;
+            if (text) {
+                try { data = JSON.parse(text); } catch (_) { data = text; }
+            }
+            if (!res.ok) {
+                const msg = (data && typeof data === 'object' && (data.error?.message || data.error || data.message))
+                    || (typeof data === 'string' && data)
+                    || `HTTP ${res.status}`;
+                const err = new Error(msg);
+                err.offline = false;
+                err.status = res.status;
+                throw err;
+            }
+            return data;
+        }
+
+        function isLocalhostEndpoint(rawUrl) {
+            if (!rawUrl) return false;
+            try {
+                const parsed = new URL(rawUrl);
+                return ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function resolveAICall(apiUrl, apiKey) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+            if (apiUrl && isLocalhostEndpoint(apiUrl)) {
+                return { endpoint: apiUrl, headers };
+            }
+            if (apiUrl) headers['X-AI-Endpoint'] = apiUrl;
+            return { endpoint: '/api/ai/proxy', headers };
+        }
+
+        async function extractAIError(res) {
+            const raw = await res.text();
+            try {
+                const parsed = JSON.parse(raw);
+                return parsed.error?.message || parsed.error || parsed.message || `HTTP ${res.status}`;
+            } catch (_) {
+                return raw || `HTTP ${res.status}`;
+            }
+        }
+
+        /* =====================================================
+           ۲. سیستم تم (Theme Switcher)
+        ===================================================== */
+        async function setAppTheme(themeName, persist = false) {
+            state.theme = themeName || 'dark';
+            document.documentElement.setAttribute('data-theme', state.theme);
+            localStorage.setItem('focus_matrix_theme', state.theme);
+
+            ['dark', 'matrix', 'cyberpunk', 'light'].forEach(t => {
+                const btn = document.getElementById(`theme-btn-${t}`);
+                if (btn) {
+                    if (t === state.theme) {
+                        btn.classList.add('ring-2', 'ring-indigo-500', 'border-indigo-500');
+                    } else {
+                        btn.classList.remove('ring-2', 'ring-indigo-500', 'border-indigo-500');
+                    }
+                }
+            });
+
+            if (persist) {
+                saveDB();
+                try {
+                    await apiRequest('/api/settings/theme', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ theme: state.theme })
+                    });
+                } catch (err) {
+                    if (!err.offline) showToast(`خطا در ذخیره تم: ${err.message}`, 'error');
+                }
+            }
+        }
+
+        function togglePasswordVisibility(inputId) {
+            const el = document.getElementById(inputId);
+            if (el) {
+                el.type = el.type === 'password' ? 'text' : 'password';
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white';
+            toast.className = `toast px-4 py-2 rounded-xl text-xs font-medium shadow-xl flex items-center gap-2 ${bgClass}`;
+            toast.innerHTML = `<span>${type === 'success' ? '✓' : '⚠️'}</span> <span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /* =====================================================
+           ۳. فرمول محاسبه ربع، وزن تصمیم و پاداش XP
+        ===================================================== */
+        function clampMetric(val, min = 1, max = 10, fallback = 5) {
+            const n = Number(val);
+            if (!Number.isFinite(n)) return fallback;
+            return Math.min(max, Math.max(min, Math.round(n)));
+        }
+
+        function calculateDecisionMetrics(impact, urgency, effort) {
+            impact = clampMetric(impact, 1, 10, 5);
+            urgency = clampMetric(urgency, 1, 10, 5);
+            effort = clampMetric(effort, 1, 10, 5);
+
+            let quadrant = 'q4';
+            if (impact >= 6 && urgency >= 6) quadrant = 'q1';
+            else if (impact >= 6 && urgency < 6) quadrant = 'q2';
+            else if (impact < 6 && urgency >= 6) quadrant = 'q3';
+
+            const rawScore = (impact * 2) + (urgency * 1.5) - (effort * 0.4);
+            const priorityScore = Math.max(1, Number(rawScore.toFixed(1)));
+
+            const qMultiplier = { q1: 1.5, q2: 1.3, q3: 1.0, q4: 0.5 }[quadrant];
+            const xpReward = Math.round(((impact * 2) + (effort * 2.5)) * qMultiplier);
+
+            return { quadrant, priorityScore, xpReward };
+        }
+
+        function updateLiveScore() {
+            const impactEl = document.getElementById('slider-impact');
+            const urgencyEl = document.getElementById('slider-urgency');
+            const effortEl = document.getElementById('slider-effort');
+            if (!impactEl || !urgencyEl || !effortEl) return;
+
+            const impact = impactEl.value;
+            const urgency = urgencyEl.value;
+            const effort = effortEl.value;
+
+            document.getElementById('val-impact').innerText = `${impact} / 10`;
+            document.getElementById('val-urgency').innerText = `${urgency} / 10`;
+            document.getElementById('val-effort').innerText = `${effort} / 10`;
+
+            const { quadrant, priorityScore, xpReward } = calculateDecisionMetrics(impact, urgency, effort);
+            const badge = document.getElementById('live-preview-badge');
+            if (!badge) return;
+
+            const labels = { q1: 'Q1 فوری و مهم', q2: 'Q2 برنامه‌ریزی', q3: 'Q3 دسته‌ای', q4: 'Q4 حذف/انتظار' };
+            const colors = {
+                q1: 'bg-red-950/80 text-red-400 border-red-800/50',
+                q2: 'bg-blue-950/80 text-blue-400 border-blue-800/50',
+                q3: 'bg-amber-950/80 text-amber-400 border-amber-800/50',
+                q4: 'bg-emerald-950/80 text-emerald-400 border-emerald-800/50'
+            };
+
+            badge.className = `text-[11px] font-mono px-2.5 py-0.5 rounded border ${colors[quadrant]}`;
+            badge.innerText = `${labels[quadrant]} | وزن: ${priorityScore} | +${xpReward} XP`;
+        }
+
+        /* =====================================================
+           ۴. مدیریت گیمیفیکیشن (XP, Level-Up, Audio)
+        ===================================================== */
+        function addXP(amount) {
+            state.gamification.xp = Math.max(0, state.gamification.xp + amount);
+            const newLevel = Math.floor(state.gamification.xp / 150) + 1;
+            if (newLevel > state.gamification.level) {
+                state.gamification.level = newLevel;
+                playSound('levelup');
+                showToast(`🎉 تبریک! به لول ${newLevel} ارتقا یافتی!`, 'success');
+            } else if (amount > 0) {
+                playSound('xp');
+            }
+            saveDB();
+            renderGamificationHeader();
+        }
+
+        function applyServerProgress(data, prevLevel) {
+            if (!data) return;
+            if (data.gamification) {
+                state.gamification.xp = data.gamification.xp ?? state.gamification.xp;
+                state.gamification.level = data.gamification.level ?? state.gamification.level;
+            }
+            if (data.streak) state.streak = data.streak;
+            if (Array.isArray(data.history)) state.history = data.history;
+            if (typeof data.totalCompleted === 'number') state.totalCompleted = data.totalCompleted;
+
+            renderGamificationHeader();
+            checkAndUpdateStreak(false);
+            saveDB();
+
+            if (prevLevel !== undefined && state.gamification.level > prevLevel) {
+                playSound('levelup');
+                showToast(`🎉 تبریک! به لول ${state.gamification.level} ارتقا یافتی!`, 'success');
+            }
+        }
+
+        function renderGamificationHeader() {
+            const { xp, level } = state.gamification;
+            const currentLevelStartXP = (level - 1) * 150;
+            const xpInCurrentLevel = Math.max(0, xp - currentLevelStartXP);
+            const progressPercent = Math.min(100, Math.round((xpInCurrentLevel / 150) * 100));
+
+            const badge = document.getElementById('user-level-badge');
+            const bar = document.getElementById('xp-bar');
+            const txt = document.getElementById('xp-text');
+            const rank = document.getElementById('user-rank-title');
+
+            if (badge) badge.innerText = `L${level}`;
+            if (bar) bar.style.width = `${progressPercent}%`;
+            if (txt) txt.innerText = `${xpInCurrentLevel} / 150 XP (مجموع: ${xp})`;
+
+            if (rank) {
+                const rankIndex = Math.min(RANKS.length - 1, Math.floor((level - 1) / 2));
+                rank.innerText = RANKS[rankIndex];
+            }
+        }
+
+        function playSound(type = 'xp') {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'levelup') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, ctx.currentTime);
+                    osc.frequency.setValueAtTime(554.37, ctx.currentTime + 0.1);
+                    osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.2);
+                    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.6);
+                } else {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.22);
+                }
+            } catch (e) {}
+        }
+
+        /* =====================================================
+           ۵. عملیات تسک‌ها و ثبت در ماتریس
+        ===================================================== */
+        async function createWeightedTask(title, impact, urgency, effort) {
+            const cleanImpact = clampMetric(impact, 1, 10, 5);
+            const cleanUrgency = clampMetric(urgency, 1, 10, 5);
+            const cleanEffort = clampMetric(effort, 1, 10, 5);
+            const { quadrant, priorityScore, xpReward } = calculateDecisionMetrics(cleanImpact, cleanUrgency, cleanEffort);
+            const newTask = {
+                id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                title: String(title).trim(),
+                impact: cleanImpact,
+                urgency: cleanUrgency,
+                effort: cleanEffort,
+                quadrant,
+                priorityScore,
+                xpReward,
+                completed: false,
+                createdAt: new Date().toLocaleDateString('fa-IR')
+            };
+
+            state.tasks.push(newTask);
+            saveDB();
+            renderMatrix();
+
+            try {
+                await apiRequest('/api/tasks', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newTask)
+                });
+            } catch (err) {
+                if (!err.offline) {
+                    state.tasks = state.tasks.filter(t => t.id !== newTask.id);
+                    saveDB();
+                    renderMatrix();
+                    showToast(`خطا در ثبت تسک: ${err.message}`, 'error');
+                    return false;
+                }
+            }
+
+            playSound('xp');
+            showToast(`تسک «${newTask.title}» با وزن ${priorityScore} در ${quadrant.toUpperCase()} ثبت شد!`, 'success');
+
+            const quadCard = document.getElementById(`quad-${quadrant}`);
+            if (quadCard) {
+                quadCard.classList.add('ring-2', 'ring-indigo-400');
+                setTimeout(() => quadCard.classList.remove('ring-2', 'ring-indigo-400'), 1200);
+            }
+            return true;
+        }
+
+        async function toggleTaskComplete(id) {
+            const task = state.tasks.find(t => t.id === id);
+            if (!task) return;
+
+            const prevCompleted = task.completed;
+            const prevLevel = state.gamification.level;
+            task.completed = !prevCompleted;
+            renderMatrix();
+
+            try {
+                const data = await apiRequest(`/api/tasks/toggle?id=${encodeURIComponent(id)}`, { method: 'POST' });
+                applyServerProgress(data, prevLevel);
+                if (task.completed) {
+                    if (state.gamification.level <= prevLevel) playSound('xp');
+                    showToast(`✅ تسک انجام شد! (+${task.xpReward ?? 25} XP)`, 'success');
+                }
+            } catch (err) {
+                if (!err.offline) {
+                    task.completed = prevCompleted;
+                    renderMatrix();
+                    showToast(`خطا در بروزرسانی تسک: ${err.message}`, 'error');
+                    return;
+                }
+                if (task.completed) {
+                    addXP(task.xpReward ?? 25);
+                    checkAndUpdateStreak(true);
+                    state.history.unshift({
+                        taskId: task.id,
+                        title: task.title,
+                        xp: task.xpReward ?? 25,
+                        weight: task.priorityScore || 10,
+                        completedAt: new Date().toLocaleString('fa-IR')
+                    });
+                    state.totalCompleted = (state.totalCompleted || 0) + 1;
+                    showToast(`✅ تسک انجام شد! (+${task.xpReward ?? 25} XP)`, 'success');
+                } else {
+                    state.gamification.xp = Math.max(0, state.gamification.xp - (task.xpReward ?? 25));
+                    state.gamification.level = Math.floor(state.gamification.xp / 150) + 1;
+                    renderGamificationHeader();
+                }
+                saveDB();
+            }
+        }
+
+        async function deleteTask(id) {
+            const idx = state.tasks.findIndex(t => t.id === id);
+            if (idx === -1) return;
+            const task = state.tasks[idx];
+            const prevLevel = state.gamification.level;
+
+            state.tasks.splice(idx, 1);
+            saveDB();
+            renderMatrix();
+
+            try {
+                const data = await apiRequest(`/api/tasks?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+                applyServerProgress(data, prevLevel);
+                if (data && data.xpAwarded > 0) {
+                    if (state.gamification.level <= prevLevel) playSound('xp');
+                    showToast(`پاداش حذف کار بیهوده (+${data.xpAwarded} XP) دریافت شد!`, 'success');
+                }
+            } catch (err) {
+                if (!err.offline) {
+                    state.tasks.splice(idx, 0, task);
+                    saveDB();
+                    renderMatrix();
+                    showToast(`خطا در حذف تسک: ${err.message}`, 'error');
+                    return;
+                }
+                if (task.quadrant === 'q4' && !task.completed) {
+                    addXP(5);
+                    showToast('پاداش حذف کار بیهوده (+5 XP) دریافت شد!', 'success');
+                }
+            }
+        }
+
+        // Drag and Drop
+        function dragStart(ev, id) {
+            ev.dataTransfer.setData("text/plain", id);
+        }
+        function allowDrop(ev) {
+            ev.preventDefault();
+            ev.currentTarget.classList.add('drag-over');
+        }
+        function leaveDrop(ev) {
+            if (!ev.currentTarget.contains(ev.relatedTarget)) {
+                ev.currentTarget.classList.remove('drag-over');
+            }
+        }
+        async function dropTask(ev, targetQuad) {
+            ev.preventDefault();
+            ev.currentTarget.classList.remove('drag-over');
+            const id = ev.dataTransfer.getData("text/plain");
+            const task = state.tasks.find(t => t.id === id);
+            if (task && task.quadrant !== targetQuad) {
+                const prevQuad = task.quadrant;
+                task.quadrant = targetQuad;
+                saveDB();
+                renderMatrix();
+                try {
+                    await apiRequest(`/api/tasks/quadrant?id=${encodeURIComponent(id)}&quadrant=${encodeURIComponent(targetQuad)}`, {
+                        method: 'POST'
+                    });
+                    showToast(`تسک به ربع ${targetQuad.toUpperCase()} منتقل شد.`, 'success');
+                } catch (err) {
+                    if (!err.offline) {
+                        task.quadrant = prevQuad;
+                        saveDB();
+                        renderMatrix();
+                        showToast(`خطا در جابه‌جایی تسک: ${err.message}`, 'error');
+                    } else {
+                        showToast(`تسک به ربع ${targetQuad.toUpperCase()} منتقل شد.`, 'success');
+                    }
+                }
+            }
+        }
+
+        function renderMatrix() {
+            ['q1', 'q2', 'q3', 'q4'].forEach(q => {
+                const listEl = document.getElementById(`list-${q}`);
+                if (!listEl) return;
+
+                const qTasks = state.tasks
+                    .filter(t => t.quadrant === q)
+                    .sort((a, b) => (a.completed === b.completed) ? (b.priorityScore - a.priorityScore) : a.completed ? 1 : -1);
+
+                const countEl = document.getElementById(`count-${q}`);
+                if (countEl) countEl.innerText = qTasks.filter(t => !t.completed).length;
+
+                if (qTasks.length === 0) {
+                    listEl.innerHTML = `<li class="text-[11px] text-textMuted italic py-5 text-center border border-dashed border-borderBase/60 rounded-xl">خالی (تسکی را ثبت کنید یا به اینجا بکشید)</li>`;
+                    return;
+                }
+
+                listEl.innerHTML = qTasks.map(t => {
+                    const safeId = escapeHTML(t.id);
+                    const xp = t.xpReward ?? 25;
+                    return `
+                    <li draggable="true" data-task-id="${safeId}"
+                        class="group flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-grab active:cursor-grabbing ${t.completed ? 'bg-bgMain/30 border-borderBase/40 opacity-45' : 'bg-bgElevated border-borderBase hover:border-indigo-500/60'} transition">
+                        <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                            <input type="checkbox" ${t.completed ? 'checked' : ''} data-action="toggle" data-task-id="${safeId}"
+                                class="w-4 h-4 rounded accent-indigo-500 cursor-pointer flex-shrink-0">
+                            <div class="truncate">
+                                <div class="text-xs font-medium truncate ${t.completed ? 'line-through text-textMuted' : 'text-textMain'}">${escapeHTML(t.title)}</div>
+                                <div class="flex items-center gap-2 text-[10px] text-textMuted font-mono mt-0.5">
+                                    <span class="text-amber-400 font-semibold">⚖️ وزن: ${t.priorityScore || 10}</span>
+                                    <span>•</span>
+                                    <span class="text-indigo-400 font-semibold">+${xp} XP</span>
+                                    <span>•</span>
+                                    <span>سختی: ${t.effort || 5}/10</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                            ${!t.completed ? `
+                                <button type="button" data-action="focus" data-task-id="${safeId}" title="شروع فوکوس" class="bg-indigo-950/90 hover:bg-indigo-600 text-indigo-300 hover:text-white px-2 py-1 rounded-lg text-xs transition border border-indigo-800/60">
+                                    🎯
+                                </button>
+                            ` : ''}
+                            <button type="button" data-action="delete" data-task-id="${safeId}" title="حذف" class="opacity-40 group-hover:opacity-100 text-textMuted hover:text-red-400 px-1.5 transition">✕</button>
+                        </div>
+                    </li>`;
+                }).join('');
+            });
+        }
+
+        // دکمه نجات ADHD: پیدا کردن راحت‌ترین تسک با بیشترین اهمیت
+        function triggerQuickWin() {
+            const uncompleted = state.tasks.filter(t => !t.completed && t.quadrant !== 'q4');
+            if (uncompleted.length === 0) {
+                showToast('هیچ تسک فعالی در ربع ۱ تا ۳ نداری! تسک جدید ثبت کن.', 'error');
+                return;
+            }
+            uncompleted.sort((a, b) => (a.effort - b.effort) || (b.priorityScore - a.priorityScore));
+            openFocusMode(uncompleted[0].id);
+        }
+
+        async function completeHighlight() {
+            const input = document.getElementById('daily-highlight');
+            const highlightText = input ? input.value.trim() : '';
+            if (!highlightText) {
+                showToast('ابتدا هدف اصلی امروزت را بنویس.', 'error');
+                return;
+            }
+
+            await highlightSavePromise;
+            const prevLevel = state.gamification.level;
+
+            try {
+                const data = await apiRequest('/api/highlight/complete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ highlight: highlightText })
+                });
+                applyServerProgress(data, prevLevel);
+                if (state.gamification.level <= prevLevel) playSound('xp');
+            } catch (err) {
+                if (!err.offline) {
+                    showToast(`خطا در ثبت تکمیل قطب‌نما: ${err.message}`, 'error');
+                    return;
+                }
+                addXP(50);
+                checkAndUpdateStreak(true);
+                state.history.unshift({
+                    title: `🌟 قطب‌نمای روز: ${highlightText}`,
+                    xp: 50,
+                    weight: 30,
+                    completedAt: new Date().toLocaleString('fa-IR')
+                });
+                state.totalCompleted = (state.totalCompleted || 0) + 1;
+            }
+
+            showToast('هدف اصلی امروز کامل شد (+50 XP)!', 'success');
+            input.value = '';
+            state.dailyHighlight = '';
+            saveDB();
+        }
+
+        /* =====================================================
+           ۶. هوش مصنوعی دیپ‌سیک و تست ارتباط
+        ===================================================== */
+        async function testDeepSeekConnection() {
+            const statusEl = document.getElementById('api-test-status');
+            const btn = document.getElementById('test-api-btn');
+            if (statusEl) {
+                statusEl.className = 'text-[11px] p-2 rounded-lg bg-indigo-950/80 text-indigo-300 border border-indigo-700/50 block';
+                statusEl.innerText = 'در حال تست اتصال به سرور دیپ‌سیک...';
+            }
+            if (btn) btn.disabled = true;
+
+            const apiKey = document.getElementById('api-key').value.trim();
+            const apiUrl = document.getElementById('api-url').value.trim();
+            const apiModel = document.getElementById('api-model').value.trim() || 'deepseek-chat';
+
+            try {
+                const { endpoint, headers } = resolveAICall(apiUrl, apiKey);
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        model: apiModel,
+                        messages: [{ role: 'user', content: 'پاسخ کوتاه "OK"' }],
+                        max_tokens: 5
+                    })
+                });
+
+                if (res.ok) {
+                    if (statusEl) {
+                        statusEl.className = 'text-[11px] p-2 rounded-lg bg-emerald-950/80 text-emerald-300 border border-emerald-700/50 block';
+                        statusEl.innerText = '✅ ارتباط با API با موفقیت برقرار شد!';
+                    }
+                    showToast('اتصال به API دیپ‌سیک برقرار شد.', 'success');
+                } else {
+                    const errMsg = await extractAIError(res);
+                    if (statusEl) {
+                        statusEl.className = 'text-[11px] p-2 rounded-lg bg-red-950/80 text-red-300 border border-red-700/50 block';
+                        statusEl.innerText = `❌ خطا (${res.status}): ${errMsg}`;
+                    }
+                }
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.className = 'text-[11px] p-2 rounded-lg bg-red-950/80 text-red-300 border border-red-700/50 block';
+                    statusEl.innerText = `❌ خطا در شبکه یا اتصال: ${err.message}`;
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function aiAutoWeightAndBreak() {
+            const input = document.getElementById('task-input');
+            const rawTask = input.value.trim();
+            if (!rawTask) {
+                showToast('لطفاً ابتدا عنوان کار را بنویسید تا دیپ‌سیک آن را وزن‌دهی کند.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('ai-magic-btn');
+            btn.innerHTML = '<span>⏳</span> در حال تحلیل...';
+            btn.disabled = true;
+
+            const prompt = `کاربر که نیاز به تصمیم‌گیری شفاف دارد این تسک را نوشته: "${rawTask}".
+اگر تسک بزرگی است آن را به ۲ یا ۳ قدم شفاف تقسیم کن و برای هر قدم ضرایب زیر را از 1 تا 10 تخمین بزن:
+impact (اهمیت)، urgency (فوریت)، effort (سختی/انرژی).
+فقط و فقط یک آرایه JSON خالص معتبر برگردان بدون هیچ متن اضافی:
+[{"title": "...", "impact": 8, "urgency": 7, "effort": 3}]`;
+
+            try {
+                const { endpoint, headers } = resolveAICall(state.apiConfig.url, state.apiConfig.key);
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        model: state.apiConfig.model || 'deepseek-chat',
+                        messages: [{ role: 'user', content: prompt }],
+                        temperature: 0.2
+                    })
+                });
+                if (!res.ok) {
+                    const errMsg = await extractAIError(res);
+                    showToast(`خطای API (${res.status}): ${errMsg}`, 'error');
+                    return;
+                }
+                const data = await res.json();
+                const content = data.choices?.[0]?.message?.content || '';
+                const jsonMatch = content.match(/\[[\s\S]*\]/);
+                if (!jsonMatch) {
+                    showToast('هوش مصنوعی پاسخ معتبری تولید نکرد.', 'error');
+                    return;
+                }
+                const items = JSON.parse(jsonMatch[0]);
+                const validItems = Array.isArray(items)
+                    ? items.filter(it => it && typeof it.title === 'string' && it.title.trim() !== '')
+                    : [];
+                if (validItems.length === 0) {
+                    showToast('هوش مصنوعی تسک معتبری برنگرداند.', 'error');
+                    return;
+                }
+                for (const item of validItems) {
+                    await createWeightedTask(
+                        item.title.trim(),
+                        clampMetric(item.impact, 1, 10, 7),
+                        clampMetric(item.urgency, 1, 10, 7),
+                        clampMetric(item.effort, 1, 10, 4)
+                    );
+                }
+                input.value = '';
+                showToast('تسک‌های پیشنهادی با موفقیت در ماتریس قرار گرفتند.', 'success');
+            } catch (e) {
+                showToast(`خطا در تحلیل AI: ${e.message}`, 'error');
+            } finally {
+                btn.innerHTML = '<span>✨</span> وزن‌دهی AI';
+                btn.disabled = false;
+            }
+        }
+
+        /* =====================================================
+           ۷. پارکینگ ذهن، تایمر و چت
+        ===================================================== */
+        async function addBrainDump() {
+            const input = document.getElementById('dump-input');
+            const text = input.value.trim();
+            if (!text) return;
+            const item = { id: 'd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), text };
+            state.brainDump.unshift(item);
+            input.value = '';
+            saveDB();
+            renderBrainDump();
+
+            try {
+                await apiRequest('/api/brain-dump', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(item)
+                });
+                showToast('ایده در پارکینگ ذهن ذخیره شد.', 'success');
+            } catch (err) {
+                if (!err.offline) {
+                    state.brainDump = state.brainDump.filter(d => d.id !== item.id);
+                    saveDB();
+                    renderBrainDump();
+                    showToast(`خطا در ثبت ایده: ${err.message}`, 'error');
+                } else {
+                    showToast('ایده در پارکینگ ذهن ذخیره شد.', 'success');
+                }
+            }
+        }
+
+        async function promoteDump(id) {
+            const idx = state.brainDump.findIndex(d => d.id === id);
+            if (idx === -1) return;
+            const item = state.brainDump[idx];
+            state.brainDump.splice(idx, 1);
+            saveDB();
+            renderBrainDump();
+
+            try {
+                await apiRequest(`/api/brain-dump?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+            } catch (err) {
+                if (!err.offline) {
+                    state.brainDump.splice(idx, 0, item);
+                    saveDB();
+                    renderBrainDump();
+                    showToast(`خطا در انتقال ایده: ${err.message}`, 'error');
+                    return;
+                }
+            }
+            const taskInput = document.getElementById('task-input');
+            taskInput.value = item.text;
+            taskInput.focus();
+            showToast('ایده برای وزن‌دهی به فرم منتقل شد.', 'success');
+        }
+
+        async function deleteBrainDump(id) {
+            const idx = state.brainDump.findIndex(d => d.id === id);
+            if (idx === -1) return;
+            const item = state.brainDump[idx];
+            state.brainDump.splice(idx, 1);
+            saveDB();
+            renderBrainDump();
+
+            try {
+                await apiRequest(`/api/brain-dump?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+            } catch (err) {
+                if (!err.offline) {
+                    state.brainDump.splice(idx, 0, item);
+                    saveDB();
+                    renderBrainDump();
+                    showToast(`خطا در حذف ایده: ${err.message}`, 'error');
+                }
+            }
+        }
+
+        function renderBrainDump() {
+            const list = document.getElementById('dump-list');
+            if (!list) return;
+            if (state.brainDump.length === 0) {
+                list.innerHTML = `<li class="text-textMuted italic text-center py-2">ذهنت صاف و خلوته...</li>`;
+                return;
+            }
+            list.innerHTML = state.brainDump.map(d => {
+                const safeId = escapeHTML(d.id);
+                return `
+                <li class="flex items-center justify-between bg-bgElevated border border-borderBase px-2.5 py-1.5 rounded-lg">
+                    <span class="truncate text-textMain">${escapeHTML(d.text)}</span>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <button type="button" data-action="promote" data-dump-id="${safeId}" class="text-[10px] text-indigo-400 hover:underline">⚖️ وزن‌دهی</button>
+                        <button type="button" data-action="delete" data-dump-id="${safeId}" title="حذف" class="text-xs text-textMuted hover:text-red-400">✕</button>
+                    </div>
+                </li>`;
+            }).join('');
+        }
+
+        function openFocusMode(taskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            activeFocusTaskId = taskId;
+            document.getElementById('focus-task-title').innerText = task.title;
+            document.getElementById('focus-xp-badge').innerText = `+${task.xpReward ?? 25} XP`;
+            document.getElementById('focus-weight-badge').innerText = `وزن تصمیم: ${task.priorityScore || 10}`;
+            document.getElementById('focus-modal').classList.replace('hidden', 'flex');
+            resetTimer(25);
+        }
+
+        function closeFocusMode() {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            activeFocusTaskId = null;
+            document.getElementById('focus-modal').classList.replace('flex', 'hidden');
+        }
+
+        function toggleTimer() {
+            const btn = document.getElementById('timer-btn');
+            if (isTimerRunning) {
+                clearInterval(timerInterval);
+                isTimerRunning = false;
+                btn.innerText = 'ادامه';
+                return;
+            }
+            if (timeLeft <= 0) {
+                resetTimer(25);
+            }
+            isTimerRunning = true;
+            btn.innerText = 'توقف';
+            timerInterval = setInterval(() => {
+                if (timeLeft > 0) {
+                    timeLeft--;
+                    const m = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+                    const s = String(timeLeft % 60).padStart(2, '0');
+                    document.getElementById('timer-display').innerText = `${m}:${s}`;
+                } else {
+                    clearInterval(timerInterval);
+                    isTimerRunning = false;
+                    btn.innerText = 'شروع تایمر';
+                    playSound('levelup');
+                }
+            }, 1000);
+        }
+
+        function resetTimer(mins) {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            timeLeft = mins * 60;
+            document.getElementById('timer-btn').innerText = 'شروع تایمر';
+            document.getElementById('timer-display').innerText = `${String(mins).padStart(2, '0')}:00`;
+        }
+
+        function completeFocusTask() {
+            if (activeFocusTaskId) {
+                const task = state.tasks.find(t => t.id === activeFocusTaskId);
+                if (task && !task.completed) {
+                    toggleTaskComplete(activeFocusTaskId);
+                }
+            }
+            closeFocusMode();
+        }
+
+        function toggleChat() {
+            const box = document.getElementById('chat-box');
+            const btn = document.getElementById('chat-toggle-btn');
+            if (box.classList.contains('hidden')) {
+                box.classList.remove('hidden');
+                box.classList.add('flex');
+                btn.classList.add('hidden');
+            } else {
+                box.classList.remove('flex');
+                box.classList.add('hidden');
+                btn.classList.remove('hidden');
+            }
+        }
+
+        function sendQuickPrompt(text) {
+            submitChatMessage(text);
+        }
+
+        async function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const msg = input.value.trim();
+            if (!msg) return;
+            input.value = '';
+            await submitChatMessage(msg);
+        }
+
+        async function submitChatMessage(msg) {
+            const box = document.getElementById('chat-messages');
+            const userBubble = document.createElement('div');
+            userBubble.className = 'bg-indigo-600 text-white p-2.5 rounded-xl rounded-tl-none max-w-[85%] mr-auto';
+            userBubble.textContent = msg;
+            box.appendChild(userBubble);
+
+            const replyBubble = document.createElement('div');
+            replyBubble.className = 'bg-bgElevated text-textMuted p-2.5 rounded-xl rounded-tr-none max-w-[85%] border border-borderBase whitespace-pre-wrap';
+            replyBubble.textContent = '...';
+            box.appendChild(replyBubble);
+            box.scrollTop = box.scrollHeight;
+
+            const tasksContext = state.tasks.filter(t => !t.completed)
+                .map(t => `- ${t.title} [ربع:${t.quadrant}, وزن:${t.priorityScore}, سختی:${t.effort}, پاداش:${t.xpReward}XP]`).join('\n');
+
+            try {
+                const { endpoint, headers } = resolveAICall(state.apiConfig.url, state.apiConfig.key);
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        model: state.apiConfig.model || 'deepseek-chat',
+                        messages: [
+                            { role: 'system', content: `تو کوچ و دستیار تصمیم‌گیری ماتریس اولویت‌بندی هستی. کوتاه، پرانرژی و گام‌به‌گام راهنمایی کن.\nتسک‌های فعلی کاربر:\n${tasksContext}` },
+                            { role: 'user', content: msg }
+                        ]
+                    })
+                });
+                if (!res.ok) {
+                    const errMsg = await extractAIError(res);
+                    replyBubble.classList.replace('text-textMuted', 'text-red-400');
+                    replyBubble.textContent = `خطا (${res.status}): ${errMsg}`;
+                    return;
+                }
+                const data = await res.json();
+                replyBubble.classList.replace('text-textMuted', 'text-textMain');
+                replyBubble.textContent = data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
+            } catch (err) {
+                replyBubble.classList.replace('text-textMuted', 'text-red-400');
+                replyBubble.textContent = `خطا در ارتباط با API: ${err.message}`;
+            } finally {
+                box.scrollTop = box.scrollHeight;
+            }
+        }
+
+        function getTodayStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function checkAndUpdateStreak(completedNow = false) {
+            const today = getTodayStr();
+            const last = state.streak.lastActiveDate;
+            if (completedNow && last !== today) {
+                const yest = new Date();
+                yest.setDate(yest.getDate() - 1);
+                const yestStr = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+                state.streak.count = (last === yestStr) ? state.streak.count + 1 : 1;
+                state.streak.lastActiveDate = today;
+                if (state.streak.count > (state.streak.best || 0)) state.streak.best = state.streak.count;
+            }
+            const el = document.getElementById('streak-count');
+            if (el) el.innerText = state.streak.count;
+        }
+
+        /* =====================================================
+           ۸. ذخیره، بازیابی و بارگذاری اولیه
+        ===================================================== */
+        async function loadDB() {
+            const savedTheme = localStorage.getItem('focus_matrix_theme');
+            if (savedTheme) {
+                setAppTheme(savedTheme, false);
+            }
+
+            try {
+                const serverState = await apiRequest('/api/state');
+                state.tasks = serverState.tasks || [];
+                state.brainDump = serverState.brainDump || [];
+                state.history = serverState.history || [];
+                state.totalCompleted = serverState.totalCompleted ?? state.history.length;
+                state.gamification.xp = serverState.gamification?.xp || 0;
+                state.gamification.level = serverState.gamification?.level || 1;
+                state.streak = serverState.streak || { count: 0, best: 0, lastActiveDate: null };
+                state.dailyHighlight = serverState.gamification?.dailyHighlight || '';
+                if (serverState.gamification?.theme) {
+                    setAppTheme(serverState.gamification.theme, false);
+                }
+                if (serverState.apiConfig) {
+                    state.apiConfig = { ...state.apiConfig, ...serverState.apiConfig };
+                }
+                saveDB();
+            } catch (e) {
+                console.warn('بک‌اند در دسترس نیست، استفاده از دیتای محلی:', e);
+                const saved = localStorage.getItem(DB_KEY);
+                if (saved) {
+                    try { state = { ...state, ...JSON.parse(saved) }; } catch (e2) {}
+                }
+            }
+
+            checkAndUpdateStreak(false);
+            updateLiveScore();
+            renderGamificationHeader();
+            renderMatrix();
+            renderBrainDump();
+            renderStatsModal();
+
+            const hl = document.getElementById('daily-highlight');
+            if (hl) hl.value = state.dailyHighlight || '';
+
+            const urlInput = document.getElementById('api-url');
+            if (urlInput) urlInput.value = state.apiConfig.url || 'https://api.deepseek.com/chat/completions';
+
+            const keyInput = document.getElementById('api-key');
+            if (keyInput) keyInput.value = state.apiConfig.key || '';
+
+            const modelInput = document.getElementById('api-model');
+            if (modelInput) modelInput.value = state.apiConfig.model || 'deepseek-chat';
+        }
+
+        function saveDB() {
+            localStorage.setItem(DB_KEY, JSON.stringify(state));
+            renderStatsModal();
+        }
+
+        function renderStatsModal() {
+            const xpEl = document.getElementById('stat-total-xp');
+            const doneEl = document.getElementById('stat-total-done');
+            const streakEl = document.getElementById('stat-best-streak');
+            if (xpEl) xpEl.innerText = `${state.gamification.xp} XP`;
+            if (doneEl) doneEl.innerText = state.totalCompleted ?? state.history.length;
+            if (streakEl) streakEl.innerText = `${state.streak.best || state.streak.count} روز`;
+
+            const hList = document.getElementById('history-list');
+            if (hList) {
+                hList.innerHTML = state.history.slice(0, 40).map(h => `
+                    <div class="flex justify-between items-center bg-bgElevated border border-borderBase px-3 py-2 rounded-xl">
+                        <span>✅ ${escapeHTML(h.title)} <span class="text-indigo-400 font-mono text-[10px]">(+${h.xp ?? 25} XP)</span></span>
+                        <span class="text-[10px] text-textMuted font-mono">${escapeHTML(h.completedAt)}</span>
+                    </div>
+                `).join('') || '<div class="text-center text-textMuted py-4">هنوز تصمیمی ثبت نشده.</div>';
+            }
+        }
+
+        function saveDailyHighlight() {
+            const input = document.getElementById('daily-highlight');
+            if (input) state.dailyHighlight = input.value.trim();
+            saveDB();
+            highlightSavePromise = apiRequest('/api/highlight', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ highlight: state.dailyHighlight })
+            }).catch(err => {
+                if (!err.offline) showToast(`خطا در ذخیره قطب‌نما: ${err.message}`, 'error');
+            });
+            return highlightSavePromise;
+        }
+
+        async function saveApiSettings() {
+            const url = document.getElementById('api-url').value.trim();
+            const key = document.getElementById('api-key').value.trim();
+            const model = document.getElementById('api-model').value.trim() || 'deepseek-chat';
+
+            try {
+                await apiRequest('/api/settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, key, model, theme: state.theme })
+                });
+            } catch (err) {
+                if (!err.offline) {
+                    showToast(`خطا در ذخیره تنظیمات: ${err.message}`, 'error');
+                    return;
+                }
+            }
+
+            state.apiConfig = { url: url || 'https://api.deepseek.com/chat/completions', key, model };
+            saveDB();
+            toggleModal('settings-modal');
+            showToast('تنظیمات و پوسته با موفقیت ذخیره شد.', 'success');
+        }
+
+        function toggleModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            } else {
+                el.classList.remove('flex');
+                el.classList.add('hidden');
+            }
+        }
+
+        function exportDatabase() {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `FocusMatrix_Backup_${getTodayStr()}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function importDatabase(ev) {
+            const file = ev.target.files[0];
+            ev.target.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async e => {
+                let parsed;
+                try {
+                    parsed = JSON.parse(e.target.result);
+                } catch (err) {
+                    showToast('فایل JSON نامعتبر است.', 'error');
+                    return;
+                }
+
+                try {
+                    await apiRequest('/api/import', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(parsed)
+                    });
+                    await loadDB();
+                    showToast('بکاپ با موفقیت در دیتابیس بازیابی شد.', 'success');
+                } catch (err) {
+                    if (!err.offline) {
+                        showToast(`خطا در بازیابی بکاپ: ${err.message}`, 'error');
+                        return;
+                    }
+                    state = { ...state, ...parsed };
+                    saveDB();
+                    await loadDB();
+                    showToast('بکاپ به صورت محلی بازیابی شد.', 'success');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function escapeHTML(s) {
+            if (s === null || s === undefined) return '';
+            return String(s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // مقداردهی و اتصال رویدادها پس از لود کامل صفحه
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDB();
+
+            const taskForm = document.getElementById('task-form');
+            if (taskForm) {
+                taskForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const titleInput = document.getElementById('task-input');
+                    if (!titleInput || !titleInput.value.trim()) return;
+
+                    const impact = document.getElementById('slider-impact').value;
+                    const urgency = document.getElementById('slider-urgency').value;
+                    const effort = document.getElementById('slider-effort').value;
+
+                    createWeightedTask(titleInput.value.trim(), impact, urgency, effort);
+                    titleInput.value = '';
+                });
+            }
+
+            const dumpForm = document.getElementById('dump-form');
+            if (dumpForm) {
+                dumpForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    addBrainDump();
+                });
+            }
+
+            const matrixSection = document.getElementById('matrix-section');
+            if (matrixSection) {
+                matrixSection.addEventListener('dragstart', e => {
+                    const li = e.target.closest('li[data-task-id]');
+                    if (li) dragStart(e, li.dataset.taskId);
+                });
+                matrixSection.addEventListener('change', e => {
+                    const cb = e.target.closest('input[data-action="toggle"]');
+                    if (cb) toggleTaskComplete(cb.dataset.taskId);
+                });
+                matrixSection.addEventListener('click', e => {
+                    const btn = e.target.closest('button[data-action]');
+                    if (!btn) return;
+                    const id = btn.dataset.taskId;
+                    if (btn.dataset.action === 'focus') openFocusMode(id);
+                    else if (btn.dataset.action === 'delete') deleteTask(id);
+                });
+            }
+
+            const dumpList = document.getElementById('dump-list');
+            if (dumpList) {
+                dumpList.addEventListener('click', e => {
+                    const btn = e.target.closest('button[data-action]');
+                    if (!btn) return;
+                    const id = btn.dataset.dumpId;
+                    if (btn.dataset.action === 'promote') promoteDump(id);
+                    else if (btn.dataset.action === 'delete') deleteBrainDump(id);
+                });
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Compiled binaries and test artifacts
+/server
+/focusmatrix
+*.exe
+*.out
+*.test
+
+# Local SQLite databases and backups (contain user data and API keys)
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.db.bak
+
+# OS / Editor / Env
+.DS_Store
+Thumbs.db
+.env
